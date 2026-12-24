@@ -1,7 +1,12 @@
 # MedData Collector
 
+**Τρέχουσα έκδοση: 1.0.0** — [VERSION HISTORY](VERSION_HISTORY.md) (αναλυτικό ιστορικό εκδόσεων για τον developer)
+
 Πλατφόρμα συλλογής και επεξεργασίας ιατρικών δεδομένων από πολλές ιστοσελίδες
 μέσω των δικών τους APIs — με web UI στον browser.
+
+> **Πολιτική εκδόσεων:** κάθε merge στο `main` ανανεώνει το [VERSION_HISTORY.md](VERSION_HISTORY.md)
+> με νέα έκδοση και ανεβάζει το `__version__` στο `app/__init__.py` (SemVer — βλ. πολιτική στο αρχείο).
 
 ## Αρχιτεκτονική
 
