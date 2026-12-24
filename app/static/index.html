@@ -13,18 +13,18 @@
     <span class="logo">&#10476;</span>
     <div>
       <h1>MedData Collector</h1>
-      <div class="subtitle">Συλλογή &amp; Επεξεργασία Ιατρικών Δεδομένων</div>
+      <div class="subtitle">Medical Data Collection &amp; Processing</div>
     </div>
   </div>
   <nav id="nav">
     <a data-page="dashboard" class="active">Dashboard</a>
-    <a data-page="sources">Πηγές &amp; Συλλογή</a>
-    <a data-page="scans">Αποτελέσματα</a>
-    <a data-page="processing">Επεξεργασία</a>
-    <a data-page="files">Αρχεία</a>
-    <a data-page="schedules">Προγραμματισμός</a>
-    <a data-page="settings">Ρυθμίσεις</a>
-    <a data-page="audit">Αρχείο ενεργειών</a>
+    <a data-page="sources">Sources &amp; Collection</a>
+    <a data-page="scans">Results</a>
+    <a data-page="processing">Processing</a>
+    <a data-page="files">Files</a>
+    <a data-page="schedules">Schedules</a>
+    <a data-page="settings">Settings</a>
+    <a data-page="audit">Activity Log</a>
   </nav>
 </header>
 
@@ -35,97 +35,97 @@
     <div class="cards" id="overview-cards"></div>
     <div class="grid2">
       <div class="panel">
-        <h3>Πηγές συλλογής</h3>
+        <h3>Collection sources</h3>
         <div id="overview-sources"></div>
       </div>
       <div class="panel">
-        <h3>Τελευταίες εργασίες</h3>
+        <h3>Recent jobs</h3>
         <div id="overview-jobs"></div>
       </div>
     </div>
     <div class="panel">
-      <h3>Τελευταία datasets</h3>
+      <h3>Recent datasets</h3>
       <div id="overview-datasets"></div>
     </div>
   </section>
 
   <!-- ═══════ SOURCES / COLLECTION ═══════ -->
   <section id="page-sources" class="page">
-    <h2>Πηγές &amp; Συλλογή</h2>
+    <h2>Sources &amp; Collection</h2>
     <div id="sources-list" class="cards"></div>
 
     <div class="panel" id="scan-form-panel">
-      <h3>Νέα συλλογή <span class="muted" id="scan-source-label"></span></h3>
+      <h3>New collection <span class="muted" id="scan-source-label"></span></h3>
       <form id="scan-form" class="form-grid">
-        <label>Λειτουργία (mode)
+        <label>Mode
           <select name="mode">
-            <option value="auto">auto — συνέχισε το τελευταίο ανολοκλήρωτο</option>
-            <option value="new">new — πάντα νέα σάρωση</option>
-            <option value="resume">resume — συνέχιση τελευταίας</option>
-            <option value="retry">retry — συνέχιση + επαναληψής αποτυχιών</option>
-            <option value="export">export — μόνο export (χωρίς δίκτυο)</option>
+            <option value="auto">auto — continue the latest unfinished scan</option>
+            <option value="new">new — always start a new scan</option>
+            <option value="resume">resume — continue the latest scan</option>
+            <option value="retry">retry — continue + re-request failures</option>
+            <option value="export">export — export only (no network)</option>
           </select>
         </label>
-        <label>Μέγιστο εγγραφών
+        <label>Max records
           <input type="number" name="max_records" min="1" value="1000">
         </label>
-        <label>Διεύθυνση αναζήτησης
+        <label>Search address
           <input type="text" name="address" value="Düsseldorf">
         </label>
-        <label>Σελίδα (page size)
+        <label>Page size
           <input type="number" name="page_size" min="1" value="10">
         </label>
-        <label>Απόσταση (km)
+        <label>Distance (km)
           <input type="number" name="near_km" min="1" value="1000">
         </label>
-        <label>Χειροκίνητη σκάλα (sleep s)
+        <label>Request pacing (sleep s)
           <input type="number" name="sleep_seconds" min="1" step="0.5" value="3">
         </label>
-        <label>Base URL (προαιρετικό — δοκιμές/εναλλακτικό endpoint)
+        <label>Base URL (optional — testing/alternative endpoint)
           <input type="text" name="base_url" placeholder="https://arztsuche.kvno.de">
         </label>
-        <label class="check"><input type="checkbox" name="allow_bulk"> Επίτρεψε bulk (&gt;1000 εγγραφές)</label>
-        <label class="check"><input type="checkbox" name="second_pass" checked> Δεύτερη πάση σε αποτυχίες</label>
+        <label class="check"><input type="checkbox" name="allow_bulk"> Allow bulk (&gt;1000 records)</label>
+        <label class="check"><input type="checkbox" name="second_pass" checked> Second pass on failures</label>
         <div class="actions">
-          <button type="submit" class="primary">&#9654; Έναρξη συλλογής</button>
+          <button type="submit" class="primary">&#9654; Start collection</button>
         </div>
       </form>
     </div>
     <div class="panel">
-      <h3>Ενεργή εργασία</h3>
+      <h3>Active job</h3>
       <div id="job-live" class="job-live hidden">
         <div class="job-head">
           <span id="job-live-title"></span>
           <span class="job-controls">
-            <button id="job-pause" class="small" disabled>⏸ Παύση</button>
-            <button id="job-cancel" class="danger small" disabled>■ Ακύρωση</button>
+            <button id="job-pause" class="small" disabled>⏸ Pause</button>
+            <button id="job-cancel" class="danger small" disabled>■ Cancel</button>
           </span>
         </div>
         <div class="progress"><div id="job-live-bar"></div></div>
         <div id="job-live-msg" class="muted"></div>
         <div id="job-live-events" class="events"></div>
       </div>
-      <div id="job-live-empty" class="muted">Δεν εκτελείται εργασία.</div>
+      <div id="job-live-empty" class="muted">No job running.</div>
     </div>
   </section>
 
   <!-- ═══════ SCANS ═══════ -->
   <section id="page-scans" class="page">
-    <h2>Αποτελέσματα συλλογών</h2>
+    <h2>Scan results</h2>
     <div class="panel">
       <div class="toolbar">
         <select id="scans-source"></select>
-        <button id="scans-refresh" class="small">Ανανέωση</button>
+        <button id="scans-refresh" class="small">Refresh</button>
       </div>
       <div id="scans-table" class="table-wrap"></div>
     </div>
     <div id="scan-detail" class="hidden">
       <div class="panel">
         <div class="toolbar">
-          <h3 id="scan-detail-title">Σάρωση</h3>
+          <h3 id="scan-detail-title">Scan</h3>
           <div class="right">
-            <button id="scan-export" class="small primary">Export (όλα τα formats)</button>
-            <button id="scan-to-processing" class="small">Μετατροπή σε dataset</button>
+            <button id="scan-export" class="small primary">Export (all formats)</button>
+            <button id="scan-to-processing" class="small">Convert to dataset</button>
           </div>
         </div>
         <div class="toolbar">
@@ -144,26 +144,26 @@
 
   <!-- ═══════ PROCESSING ═══════ -->
   <section id="page-processing" class="page">
-    <h2>Επεξεργασία δεδομένων</h2>
+    <h2>Data processing</h2>
 
     <div class="panel">
-      <h3>1. Εισαγωγή dataset</h3>
+      <h3>1. Import dataset</h3>
       <div class="toolbar">
         <input type="file" id="dataset-file" accept=".csv,.tsv,.txt,.xlsx,.xls,.parquet,.json">
-        <button id="dataset-upload" class="primary small">Ανέβασμα</button>
+        <button id="dataset-upload" class="primary small">Upload</button>
         <span id="upload-status" class="muted"></span>
       </div>
       <div id="datasets-table" class="table-wrap"></div>
     </div>
 
     <div class="panel">
-      <h3>2. Ρυθμίσεις επεξεργασίας</h3>
+      <h3>2. Processing options</h3>
       <form id="process-form" class="form-grid">
         <label>Dataset
           <select name="dataset_id" id="process-dataset-sel" required></select>
         </label>
         <div class="field">
-          <span class="field-label">Αποτέλεσμα σε:</span>
+          <span class="field-label">Output formats:</span>
           <span class="checks">
             <label class="check"><input type="checkbox" name="fmt" value="CSV" checked> CSV</label>
             <label class="check"><input type="checkbox" name="fmt" value="PARQUET" checked> Parquet</label>
@@ -171,29 +171,29 @@
             <label class="check"><input type="checkbox" name="fmt" value="EXCEL" checked> Excel</label>
           </span>
         </div>
-        <label class="check"><input type="checkbox" name="drop_duplicates" checked> Αφαίρεση διπλοεγγραφών</label>
-        <label class="check"><input type="checkbox" name="strip_strings" checked> Καθαρισμός κειμένου (trim)</label>
-        <label class="check"><input type="checkbox" name="to_snake_case"> Στήλες σε snake_case</label>
-        <label>Στήλες προς διαγραφή
+        <label class="check"><input type="checkbox" name="drop_duplicates" checked> Remove duplicates</label>
+        <label class="check"><input type="checkbox" name="strip_strings" checked> Text cleanup (trim)</label>
+        <label class="check"><input type="checkbox" name="to_snake_case"> Columns to snake_case</label>
+        <label>Columns to drop
           <input type="text" name="drop_columns" placeholder="col1, col2">
         </label>
-        <label>Μετονομασία στολών (JSON)
+        <label>Rename columns (JSON)
           <input type="text" name="rename_columns" placeholder='{"old": "new"}'>
         </label>
-        <label>Αριθμητικές στήλες
+        <label>Numeric columns
           <input type="text" name="numeric_columns" placeholder="price, age">
         </label>
-        <label>Ημερομηνίες (auto-parse)
+        <label>Dates (auto-parse)
           <input type="text" name="date_columns" placeholder="created_at">
         </label>
-        <label>Συμπλήρωση NaN με
-          <input type="text" name="fill_na" placeholder="(κενό = χωρίς συμπλήρωση)">
+        <label>Fill NaN with
+          <input type="text" name="fill_na" placeholder="(empty = no fill)">
         </label>
-        <label>Όνομα Excel sheet
+        <label>Excel sheet name
           <input type="text" name="sheet_name" value="processed">
         </label>
         <div class="actions">
-          <button type="submit" class="primary">&#9881; Επεξεργασία</button>
+          <button type="submit" class="primary">&#9881; Process</button>
         </div>
       </form>
       <div id="process-live" class="hidden">
@@ -203,7 +203,7 @@
     </div>
 
     <div class="panel">
-      <h3>3. Αποτελέσματα επεξεργασίας</h3>
+      <h3>3. Processing results</h3>
       <div id="process-runs" class="table-wrap"></div>
       <div id="process-detail" class="hidden">
         <div class="badges" id="process-stats"></div>
@@ -215,10 +215,10 @@
 
   <!-- ═══════ FILES ═══════ -->
   <section id="page-files" class="page">
-    <h2>Αρχεία &amp; Λήψεις</h2>
+    <h2>Files &amp; Downloads</h2>
     <div class="panel">
       <div class="toolbar">
-        <button id="files-up" class="small">↑ Επιστροφή</button>
+        <button id="files-up" class="small">↑ Back</button>
         <span id="files-path" class="muted mono"></span>
         <span class="right muted" id="files-count"></span>
       </div>
@@ -228,17 +228,17 @@
 
   <!-- ═══════ SCHEDULES ═══════ -->
   <section id="page-schedules" class="page">
-    <h2>Προγραμματισμένες συλλογές</h2>
+    <h2>Scheduled collections</h2>
     <div class="panel">
       <div class="toolbar">
-        <h3>Νέο πρόγραμμα</h3>
+        <h3>New schedule</h3>
       </div>
       <form id="schedule-form" class="form-grid">
-        <label>Όνομα <input type="text" name="name" required placeholder="Nightly KVNO"></label>
-        <label>Πηγή
+        <label>Name <input type="text" name="name" required placeholder="Nightly KVNO"></label>
+        <label>Source
           <select name="source" id="sched-source"></select>
         </label>
-        <label>Λειτουργία
+        <label>Mode
           <select name="mode">
             <option value="auto">auto</option>
             <option value="new">new</option>
@@ -246,9 +246,9 @@
             <option value="retry">retry</option>
           </select>
         </label>
-        <label>Κάθε τόσες ώρες <input type="number" name="interval_hours" min="1" value="24"></label>
-        <label class="check"><input type="checkbox" name="enabled" checked> Ενεργό</label>
-        <div class="actions"><button class="primary" type="submit">Προσθήκη</button></div>
+        <label>Every N hours <input type="number" name="interval_hours" min="1" value="24"></label>
+        <label class="check"><input type="checkbox" name="enabled" checked> Enabled</label>
+        <div class="actions"><button class="primary" type="submit">Add</button></div>
       </form>
       <div id="schedules-table" class="table-wrap"></div>
     </div>
@@ -256,25 +256,25 @@
 
   <!-- ═══════ SETTINGS ═══════ -->
   <section id="page-settings" class="page">
-    <h2>Ρυθμίσεις</h2>
+    <h2>Settings</h2>
     <div class="panel">
-      <h3>Παράμετρι συλλογής KVNO</h3>
+      <h3>KVNO collection parameters</h3>
       <form id="settings-form" class="form-grid" data-prefix="kvno."></form>
       <div class="actions">
-        <button id="settings-save" class="primary">Αποθήκευση ρυθμίσεων</button>
+        <button id="settings-save" class="primary">Save settings</button>
         <span id="settings-status" class="muted"></span>
       </div>
     </div>
     <div class="panel">
-      <h3>Σχετικά με την εφαρμογή</h3>
-      <p class="muted">MedData Collector v1.0 — στάδιο 1 (συλλογή) &amp; στάδιο 2 (επεξεργασία).
-      Οι πηγές προστίθενται ως plugins στο <code>app/collectors/</code>.</p>
+      <h3>About</h3>
+      <p class="muted">MedData Collector v1.0 — stage 1 (collection) &amp; stage 2 (processing).
+      Sources are added as plugins in <code>app/collectors/</code>.</p>
     </div>
   </section>
 
   <!-- ═══════ AUDIT ═══════ -->
   <section id="page-audit" class="page">
-    <h2>Αρχείο ενεργειών (audit)</h2>
+    <h2>Activity log (audit)</h2>
     <div class="panel"><div id="audit-table" class="table-wrap"></div></div>
   </section>
 </main>
