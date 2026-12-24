@@ -16,12 +16,13 @@ from app import config as appconfig
 from app import db as appdb
 from app import jobs as jobmod
 from app import process as procmgr
+from app import __version__
 from app.collectors import registry
 from app.db import AuditLog, Dataset, Job, ProcessingRun, Schedule, Setting
 from app.sse import stream_events_async
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-app = FastAPI(title="MedData Collector", version="1.0",
+app = FastAPI(title="MedData Collector", version=__version__,
               description="Medical data collection & processing platform")
 
 
@@ -181,7 +182,7 @@ def index():
 # ══════════════════ SYSTEM ══════════════════
 @app.get("/api/health")
 def health():
-    return {"ok": True, "service": "meddata", "version": "1.0",
+    return {"ok": True, "service": "meddata", "version": __version__,
             "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
 
