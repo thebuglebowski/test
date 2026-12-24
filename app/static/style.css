@@ -139,6 +139,9 @@ td.trunc { max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
 .events div { padding: 1px 0; }
 .events .err { color: var(--danger); }
 .job-live .job-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.job-controls { display: flex; gap: 8px; }
+.job-controls button:disabled { opacity: .5; cursor: not-allowed; }
+button.paused { background: var(--warn); border-color: var(--warn); color: #1a1200; font-weight: 600; }
 
 /* report */
 .report { font-size: 13px; margin-bottom: 10px; }

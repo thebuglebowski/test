@@ -46,6 +46,7 @@ def _job_dict(j: Job) -> dict[str, Any]:
         "params": j.params_json or {}, "result": j.result_json or {},
         "error": j.error or "", "created_at": j.created_at, "started_at": j.started_at,
         "finished_at": j.finished_at, "running": jobmod.is_running(j.id),
+        "paused": jobmod.is_paused(j.id),
     }
 
 
@@ -71,14 +72,14 @@ def _collectors_dict() -> list[dict[str, Any]]:
 
 # ── stage-1 job builders ───────────────────────────────────────────
 def build_scan_job(params: dict[str, Any]):
-    """Returns fn(job_id, on_event, cancel_event) -> result, bound to params."""
+    """Returns fn(job_id, on_event, control) -> result, bound to params."""
     source = params.get("source", "kvno")
     mode = params.get("mode", "auto")
 
-    def fn(job_id: int, on_event, cancel_event) -> dict[str, Any]:
+    def fn(job_id: int, on_event, control) -> dict[str, Any]:
         on_event({"kind": "message", "message": f"Starting {source} scan ({mode})..."})
         collector = registry.get_collector(source)
-        result = collector.start_scan(params, on_event=on_event, cancel_event=cancel_event)
+        result = collector.start_scan(params, on_event=on_event, cancel_event=control)
         # register finished scan as a dataset so stage 2 can use it
         _register_raw_dataset(result, source)
         return result
@@ -90,7 +91,7 @@ def build_export_job(params: dict[str, Any]):
     source = params.get("source", "kvno")
     scan_id = params["scan_id"]
 
-    def fn(job_id: int, on_event, cancel_event) -> dict[str, Any]:
+    def fn(job_id: int, on_event, control) -> dict[str, Any]:
         on_event({"kind": "message", "message": f"Exporting {scan_id}..."})
         collector = registry.get_collector(source)
         result = collector.export_scan(scan_id)
@@ -101,7 +102,7 @@ def build_export_job(params: dict[str, Any]):
 
 
 def build_process_job(params: dict[str, Any]):
-    def fn(job_id: int, on_event, cancel_event) -> dict[str, Any]:
+    def fn(job_id: int, on_event, control) -> dict[str, Any]:
         with appdb.SessionLocal() as s:
             run = ProcessingRun(
                 dataset_id=int(params["dataset_id"]),
@@ -114,7 +115,7 @@ def build_process_job(params: dict[str, Any]):
         try:
             result = procmgr.process_dataset(
                 int(params["dataset_id"]), on_event=on_event,
-                cancel_event=cancel_event, params=params, run_id=run_id)
+                cancel_event=control, params=params, run_id=run_id)
             on_event({"kind": "progress", "progress": 100.0})
             return result
         except InterruptedError:
@@ -139,7 +140,7 @@ def build_process_job(params: dict[str, Any]):
 def build_raw_export_job(params: dict[str, Any]):
     scan_id = params["scan_id"]
 
-    def fn(job_id: int, on_event, cancel_event) -> dict[str, Any]:
+    def fn(job_id: int, on_event, control) -> dict[str, Any]:
         on_event({"kind": "message", "message": f"Raw export for {scan_id}..."})
         result = procmgr.export_raw_from_kvno(scan_id, on_event=on_event)
         on_event({"kind": "progress", "progress": 100.0})
@@ -392,8 +393,21 @@ async def job_events(job_id: int):
 def job_cancel(job_id: int):
     if not jobmod.cancel(job_id):
         raise HTTPException(409, "Job is not running")
-    appdb.audit("job.cancel", f"job={job_id}")
     return {"ok": True}
+
+
+@app.post("/api/jobs/{job_id}/pause")
+def job_pause(job_id: int):
+    if not jobmod.pause(job_id):
+        raise HTTPException(409, "Job is not running or already cancelled")
+    return {"ok": True, "paused": True}
+
+
+@app.post("/api/jobs/{job_id}/resume")
+def job_resume(job_id: int):
+    if not jobmod.resume(job_id):
+        raise HTTPException(409, "Job not found or already finished")
+    return {"ok": True, "paused": False}
 
 
 @app.delete("/api/jobs/{job_id}")
@@ -408,7 +422,7 @@ def job_delete(job_id: int):
 
 # ══════════════════ DATASETS / PROCESSING (stage 2) ══════════════════
 @app.post("/api/datasets/upload")
-async def upload_dataset(file: UploadFile = File(...)):
+def upload_dataset(file: UploadFile = File(...)):
     from app.process import load_dataset
     safe_name = Path(file.filename or "upload.csv").name
     if Path(safe_name).suffix.lower() not in procmgr.VALID_EXTENSIONS:

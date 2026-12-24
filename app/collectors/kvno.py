@@ -267,17 +267,34 @@ def write_tables(df: pd.DataFrame, folder: Path, name: str, log: logging.Logger)
 
 # ═══════════════════════ 5. HTTP ═══════════════════════
 class Http:
-    def __init__(self, cfg: Config, log: logging.Logger):
+    def __init__(self, cfg: Config, log: logging.Logger, control=None):
         self.cfg, self.log = cfg, log
+        self.control = control          # JobControl | threading.Event | None
         self.session = requests.Session()
         self.session.headers["Accept"] = "application/json"
         self.last_finished = 0.0
         self.count = 0
 
+    def _sleep(self, seconds: float) -> None:
+        """Interruptible sleep: honours pause and cancellation immediately."""
+        control = self.control
+        end = time.monotonic() + max(0.0, seconds)
+        while True:
+            if control is not None:
+                wait = getattr(control, "wait_if_paused", None)
+                if wait:
+                    wait()
+                if control.is_set():
+                    raise StopRun("Cancelled by user")
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(0.25, remaining))
+
     def fetch(self, method, endpoint, payload=None):
         cfg = self.cfg
         for attempt in range(1, cfg.max_retries + 2):
-            time.sleep(max(0.0, cfg.sleep_seconds - (time.monotonic() - self.last_finished)))
+            self._sleep(max(0.0, cfg.sleep_seconds - (time.monotonic() - self.last_finished)))
             self.count += 1
             try:
                 try:
@@ -297,7 +314,7 @@ class Http:
                     raise
                 delay = max(cfg.backoff_seconds * 2 ** (attempt - 1), retry_after or 0)
                 self.log.warning("RETRY | %s %s | %s | waiting %.0fs", method, endpoint, exc, delay)
-                time.sleep(delay)
+                self._sleep(delay)
 
 
 # ═══════════════════════ 6. DATABASE ═══════════════════════
@@ -336,7 +353,7 @@ class Collector:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
-        self.http = Http(cfg, self.log)
+        self.http = Http(cfg, self.log, control=cancel_event)
         self.search_hash = cfg.search_hash
         self.scan_id = None
         self.fail_streak = 0
@@ -351,6 +368,10 @@ class Collector:
                 pass
 
     def check_cancel(self):
+        # pause first (blocks here while paused), then cancellation
+        wait = getattr(self.cancel_event, "wait_if_paused", None)
+        if wait:
+            wait()
         if self.cancel_event.is_set():
             raise StopRun("Cancelled by user")
 
@@ -486,7 +507,7 @@ class Collector:
                      "duplicate" if seen else "pending"))
         self.log.info("PAGE OK | %s | records=%s | total=%s", n, len(data["personList"]), total)
         self.emit("page", page=n, records=len(data["personList"]), total=total,
-                  http_requests=self.http.count)
+                  page_size=self.cfg.page_size, http_requests=self.http.count)
 
     def process_entry(self, e):
         profile = self.get_profile(e["person_id"])
@@ -666,7 +687,10 @@ class Collector:
                 if not retry and cfg.second_pass and self.has_failures():
                     self.log.info("SECOND PASS in %ss", cfg.cooldown_seconds)
                     self.emit("second_pass", cooldown=cfg.cooldown_seconds)
-                    time.sleep(cfg.cooldown_seconds)
+                    end = time.monotonic() + cfg.cooldown_seconds
+                    while time.monotonic() < end:      # interruptible cooldown
+                        self.check_cancel()
+                        time.sleep(min(0.5, end - time.monotonic()))
                     self.fail_streak = 0
                     self.collect(retry_failed=True)
             except StopRun as exc:

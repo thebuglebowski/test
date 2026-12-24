@@ -241,6 +241,12 @@ def process_dataset(
     def cancelled():
         return bool(cancel_event and cancel_event.is_set())
 
+    def pause_point():
+        """Block while the job is paused (no-op when not supported)."""
+        wait = getattr(cancel_event, "wait_if_paused", None)
+        if wait:
+            wait()
+
     with appdb.SessionLocal() as s:
         ds = s.get(appdb.Dataset, dataset_id)
         if ds is None:
@@ -250,6 +256,7 @@ def process_dataset(
 
     if cancelled():
         raise InterruptedError("cancelled")
+    pause_point()
 
     emit({"kind": "message", "message": f"Loading {ds_name}..."})
     df = load_dataset(ds_path)
@@ -258,15 +265,20 @@ def process_dataset(
     opts = parse_options((params or {}).get("options") or (params or {}))
     if cancelled():
         raise InterruptedError("cancelled")
+    pause_point()
 
     emit({"kind": "message", "message": "Cleaning and validating..."})
     df, stats = apply_cleaning(df, opts, on_stage=emit)
 
     if cancelled():
         raise InterruptedError("cancelled")
+    pause_point()
 
     ts = datetime_stamp()
     out_dir = appconfig.DATA_DIR / "processed" / f"dataset_{dataset_id}_{ts}"
+    if cancelled():
+        raise InterruptedError("cancelled")
+    pause_point()
     emit({"kind": "message", "message": f"Exporting {', '.join(opts['output_formats'])}..."})
     written = export_dataframe(df, out_dir, name=snake_case(ds_name) or "processed",
                                formats=opts["output_formats"], sheet_name=opts["sheet_name"])

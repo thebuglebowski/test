@@ -31,9 +31,12 @@ class BaseCollector(ABC):
         self,
         params: dict[str, Any],
         on_event: Optional[Callable[[dict], None]] = None,
-        cancel_event: Optional[threading.Event] = None,
+        cancel_event: Optional[Any] = None,
     ) -> dict[str, Any]:
-        """Run a scan (blocking). Emit progress via on_event, honour cancel_event."""
+        """Run a scan (blocking). Emit progress via on_event.
+
+        cancel_event accepts a threading.Event or a JobControl (which adds
+        pause support via wait_if_paused()); check it at safe points."""
 
     @abstractmethod
     def export_scan(self, scan_id: str) -> dict[str, Any]:
