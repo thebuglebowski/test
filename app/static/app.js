@@ -125,7 +125,8 @@ pageLoaders.dashboard = async () => {
 
     renderTable($("#overview-jobs"),
       [{ key: "id", label: "#" }, { key: "type", label: "Τύπος" }, { key: "source", label: "Πηγή" },
-       { key: "status", label: "Κατάσταση", render: badge },
+       { key: "status", label: "Κατάσταση",
+         render: (v, r) => badge(r.paused && v === "running" ? "paused" : v) },
        { key: "progress", label: "%", render: v => esc(v) },
        { key: "created_at", label: "Δημιουργήθηκε", render: fmtDate }],
       ov.recent_jobs, { empty: "Καμία εργασία ακόμη" });
@@ -210,9 +211,13 @@ $("#scan-form").addEventListener("submit", async (ev) => {
 
 // ══════════════════ job watcher (SSE) ══════════════════
 let liveJob = null;
+let liveEs = null;
+let livePaused = false;
 
 function watchJob(jobId, kind = "scan") {
+  if (liveEs) { try { liveEs.close(); } catch (e) { /* ignore */ } liveEs = null; }
   liveJob = jobId;
+  livePaused = false;
   const box = $("#job-live");
   box.classList.remove("hidden");
   $("#job-live-empty").classList.add("hidden");
@@ -220,17 +225,51 @@ function watchJob(jobId, kind = "scan") {
   const events = $("#job-live-events");
   events.innerHTML = "";
   $("#job-live-bar").style.width = "0%";
-  $("#job-cancel").onclick = async () => {
-    try { await api(`/api/jobs/${jobId}/cancel`, { method: "POST" }); toast("Αίτημα ακύρωσης..."); }
-    catch (e) { toast(e.message, true); }
+  const cancelBtn = $("#job-cancel");
+  const pauseBtn = $("#job-pause");
+  cancelBtn.disabled = false;
+  pauseBtn.disabled = false;
+  pauseBtn.textContent = "⏸ Παύση";
+  pauseBtn.classList.remove("paused");
+
+  const log = (txt, isErr) => {
+    const line = document.createElement("div");
+    if (isErr) line.className = "err";
+    line.textContent = txt;
+    events.appendChild(line);
+    events.scrollTop = events.scrollHeight;
+  };
+
+  cancelBtn.onclick = async () => {
+    cancelBtn.disabled = true;
+    pauseBtn.disabled = true;
+    try {
+      await api(`/api/jobs/${jobId}/cancel`, { method: "POST" });
+      log("■ Αίτημα ακύρωσης — η εργασία σταματά στο επόμενο σημείο ελέγχου");
+      toast("Η ακύρωση ζητήθηκε");
+    } catch (e) {
+      toast(e.message, true);
+      cancelBtn.disabled = false;
+      pauseBtn.disabled = livePaused;
+    }
+  };
+
+  pauseBtn.onclick = async () => {
+    pauseBtn.disabled = true;
+    try {
+      await api(`/api/jobs/${jobId}/${livePaused ? "resume" : "pause"}`, { method: "POST" });
+      // η κατάσταση επιβεβαιώνεται από το επόμενο paused/resumed event
+    } catch (e) {
+      toast(e.message, true);
+      pauseBtn.disabled = false;
+    }
   };
 
   const es = new EventSource(`/api/jobs/${jobId}/events`);
+  liveEs = es;
   es.onmessage = (m) => {
     let ev;
     try { ev = JSON.parse(m.data); } catch (e) { return; }
-    const line = document.createElement("div");
-    if (ev.kind === "error" || ev.kind === "job_end" && ev.status === "failed") line.className = "err";
     let txt = "";
     switch (ev.kind) {
       case "message": txt = ev.message; break;
@@ -242,13 +281,34 @@ function watchJob(jobId, kind = "scan") {
       case "report": txt = `Report: scope=${ev.report.scope}, μοναδικές=${ev.report.unique_records}`; break;
       case "stopped": txt = `Διακοπή: ${ev.reason}`; break;
       case "error": txt = `Σφάλμα (${ev.unit || "?"}) σελίδα=${ev.page ?? "-"} idx=${ev.idx ?? "-"}: ${ev.error || ""}`; break;
+      case "paused":
+        livePaused = true;
+        pauseBtn.disabled = false;
+        pauseBtn.textContent = "▶ Συνέχιση";
+        pauseBtn.classList.add("paused");
+        $("#job-live-msg").textContent = "Σε παύση";
+        txt = "⏸ Σε παύση — η εργασία σταμάτησε";
+        break;
+      case "resumed":
+        livePaused = false;
+        pauseBtn.disabled = false;
+        pauseBtn.textContent = "⏸ Παύση";
+        pauseBtn.classList.remove("paused");
+        $("#job-live-msg").textContent = "Συνέχιση...";
+        txt = "▶ Συνέχιση της εργασίας";
+        break;
+      case "cancel_requested":
+        txt = "■ Αίτημα ακύρωσης...";
+        break;
       case "job_end":
         txt = ev.status === "failed" ? `Αποτυχία: ${ev.error || ""}` :
-              ev.status === "cancelled" ? "Ακυρώθηκε" : "Ολοκληρώθηκε";
+              ev.status === "cancelled" ? "Η εργασία ακυρώθηκε" : "Ολοκληρώθηκε";
         break;
       case "hello": case "bye": return;
       default: txt = JSON.stringify(ev);
     }
+    const line = document.createElement("div");
+    if (ev.kind === "error" || (ev.kind === "job_end" && ev.status === "failed")) line.className = "err";
     line.textContent = txt;
     events.appendChild(line);
     events.scrollTop = events.scrollHeight;
@@ -257,19 +317,23 @@ function watchJob(jobId, kind = "scan") {
       $("#job-live-bar").style.width = Math.round(ev.progress * 100) + "%";
     }
     if (ev.kind === "page" && ev.total) {
-      const pct = Math.min(100, Math.round((ev.page / Math.max(1, Math.ceil(ev.total / 10))) * 100));
-      $("#job-live-bar").style.width = pct + "%";
+      const pages = Math.max(1, Math.ceil(ev.total / (ev.page_size || 10)));
+      $("#job-live-bar").style.width = Math.min(100, Math.round((ev.page / pages) * 100)) + "%";
     }
     if (ev.kind === "job_end") {
       es.close();
+      liveEs = null;
       liveJob = null;
-      toast(ev.status === "done" ? "Η εργασία ολοκληρώθηκε" : `Η εργασία: ${ev.status}`, ev.status === "failed");
-      if (ev.status === "failed" && ev.error) toast(ev.error, true);
-      if (kind === "scan") { pageLoaders.scans && pageLoaders.scans(); }
-      pageLoaders.dashboard && location.hash === "#dashboard" && pageLoaders.dashboard();
+      pauseBtn.disabled = true;
+      cancelBtn.disabled = true;
+      if (ev.status === "done") toast("Η εργασία ολοκληρώθηκε");
+      else if (ev.status === "cancelled") toast("Η εργασία ακυρώθηκε");
+      else toast(ev.error || "Η εργασία απέτυχε", true);
+      if (kind === "scan" && pageLoaders.scans) pageLoaders.scans();
+      if (location.hash === "#dashboard" && pageLoaders.dashboard) pageLoaders.dashboard();
     }
   };
-  es.onerror = () => { /* stream closed */ };
+  es.onerror = () => { /* ο server εγγυάται job_end· το EventSource συνδέεται ξανά μόνο του */ };
 }
 
 // ══════════════════ scans / results ══════════════════
