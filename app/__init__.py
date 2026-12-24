@@ -1,0 +1,1 @@
+"""MedData Collector application package."""

@@ -1,0 +1,11 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+data/
+output/
+uploads/
+*.sqlite
+*.log
+.pytest_cache
+.ruff_cache
