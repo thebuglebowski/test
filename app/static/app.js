@@ -326,7 +326,26 @@ function watchJob(jobId, kind = "scan") {
       liveJob = null;
       pauseBtn.disabled = true;
       cancelBtn.disabled = true;
-      if (ev.status === "done") toast("Job completed");
+      const expBtn = $("#scan-export");
+      const expStatus = $("#scan-export-status");
+      if (kind === "export") {
+        if (expBtn) expBtn.disabled = false;
+        if (ev.status === "done") {
+          api(`/api/jobs/${jobId}`).then(j => {
+            const out = (j.result && j.result.output) || "";
+            const folder = out ? out.split(/[\\/]/).pop() : "";
+            const msg = folder ? `Export completed — files in output/${folder}/ (Files page)` : "Export completed";
+            if (expStatus) expStatus.textContent = folder
+              ? `✓ Exported to output/${folder}/ — open the Files page` : "✓ Exported";
+            toast(msg);
+          }).catch(() => { if (expStatus) expStatus.textContent = "✓ Exported"; toast("Export completed"); });
+          if (pageLoaders.scans) pageLoaders.scans();
+        } else {
+          if (expStatus) expStatus.textContent = "";
+          if (ev.status === "cancelled") toast("Export cancelled");
+          else toast(ev.error || "Export failed", true);
+        }
+      } else if (ev.status === "done") toast("Job completed");
       else if (ev.status === "cancelled") toast("Job cancelled");
       else toast(ev.error || "Job failed", true);
       if (kind === "scan" && pageLoaders.scans) pageLoaders.scans();
@@ -375,6 +394,10 @@ async function loadScans() {
 async function openScan(scanId) {
   const src = $("#scans-source").value;
   currentScan = { source: src, id: scanId };
+  const expStatus = $("#scan-export-status");
+  if (expStatus) expStatus.textContent = "";
+  const expBtn = $("#scan-export");
+  if (expBtn) expBtn.disabled = false;
   $("#scan-detail").classList.remove("hidden");
   $("#scan-detail-title").textContent = `Scan ${scanId}`;
   $("#scan-preview").innerHTML = `<div class="empty">Loading...</div>`;
@@ -420,11 +443,19 @@ async function loadScanTable() {
 
 $("#scan-export").onclick = async () => {
   if (!currentScan) return;
+  const btn = $("#scan-export");
+  const status = $("#scan-export-status");
+  btn.disabled = true;
+  if (status) status.textContent = "Exporting…";
   try {
     const r = await api(`/api/scans/${currentScan.source}/${currentScan.id}/export`, { method: "POST" });
-    toast(`Export job #${r.job_id}`);
+    toast(`Export job #${r.job_id} started — progress at the top of the page`);
     watchJob(r.job_id, "export");
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    btn.disabled = false;
+    if (status) status.textContent = "";
+    toast(e.message, true);
+  }
 };
 
 $("#scan-to-processing").onclick = async () => {

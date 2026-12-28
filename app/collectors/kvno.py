@@ -262,6 +262,17 @@ def write_tables(df: pd.DataFrame, folder: Path, name: str, log: logging.Logger)
                                                "strings_to_numbers": False}})
     except Exception as exc:
         log.warning("XLSX skipped for %s (%s)", name, exc)
+    try:
+        if len(df.columns):
+            conn = sqlite3.connect(":memory:")
+            try:
+                df.to_sql(name, conn, if_exists="replace", index=False)
+                dump = "\n".join(conn.iterdump())
+            finally:
+                conn.close()
+            (folder / f"{name}.sql").write_text(dump + "\n", encoding="utf-8")
+    except Exception as exc:
+        log.warning("SQL skipped for %s (%s)", name, exc)
     log.info("EXPORT | %s | rows=%s | columns=%s", name, len(df), len(df.columns))
 
 
