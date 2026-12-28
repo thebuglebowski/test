@@ -29,6 +29,20 @@
 </header>
 
 <main>
+  <!-- Active job panel: global, visible on every page while a job runs -->
+  <div id="job-live" class="job-live panel hidden">
+    <div class="job-head">
+      <span id="job-live-title"></span>
+      <span class="job-controls">
+        <button id="job-pause" class="small" disabled>⏸ Pause</button>
+        <button id="job-cancel" class="danger small" disabled>■ Cancel</button>
+      </span>
+    </div>
+    <div class="progress"><div id="job-live-bar"></div></div>
+    <div id="job-live-msg" class="muted"></div>
+    <div id="job-live-events" class="events"></div>
+  </div>
+
   <!-- ═══════ DASHBOARD ═══════ -->
   <section id="page-dashboard" class="page active">
     <h2>Dashboard</h2>
@@ -93,19 +107,7 @@
     </div>
     <div class="panel">
       <h3>Active job</h3>
-      <div id="job-live" class="job-live hidden">
-        <div class="job-head">
-          <span id="job-live-title"></span>
-          <span class="job-controls">
-            <button id="job-pause" class="small" disabled>⏸ Pause</button>
-            <button id="job-cancel" class="danger small" disabled>■ Cancel</button>
-          </span>
-        </div>
-        <div class="progress"><div id="job-live-bar"></div></div>
-        <div id="job-live-msg" class="muted"></div>
-        <div id="job-live-events" class="events"></div>
-      </div>
-      <div id="job-live-empty" class="muted">No job running.</div>
+      <div id="job-live-empty" class="muted">No job running — run a collection above and its live progress appears here (and at the top of every page).</div>
     </div>
   </section>
 
@@ -124,6 +126,7 @@
         <div class="toolbar">
           <h3 id="scan-detail-title">Scan</h3>
           <div class="right">
+            <span id="scan-export-status" class="muted"></span>
             <button id="scan-export" class="small primary">Export (all formats)</button>
             <button id="scan-to-processing" class="small">Convert to dataset</button>
           </div>
@@ -267,7 +270,7 @@
     </div>
     <div class="panel">
       <h3>About</h3>
-      <p class="muted">MedData Collector v1.0.0 — stage 1 (collection) &amp; stage 2 (processing).
+      <p class="muted">MedData Collector v1.0.1 — stage 1 (collection) &amp; stage 2 (processing).
       Sources are added as plugins in <code>app/collectors/</code>.
       See <code>VERSION_HISTORY.md</code> for the full version history.</p>
     </div>

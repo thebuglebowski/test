@@ -1,6 +1,6 @@
 # MedData Collector
 
-**Τρέχουσα έκδοση: 1.0.0** — [VERSION HISTORY](VERSION_HISTORY.md) (αναλυτικό ιστορικό εκδόσεων για τον developer)
+**Τρέχουσα έκδοση: 1.0.1** — [VERSION HISTORY](VERSION_HISTORY.md) (αναλυτικό ιστορικό εκδόσεων για τον developer)
 
 Πλατφόρμα συλλογής και επεξεργασίας ιατρικών δεδομένων από πολλές ιστοσελίδες
 μέσω των δικών τους APIs — με web UI στον browser.
